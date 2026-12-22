@@ -167,7 +167,7 @@ export const verifyEmail = async (req: Request, res: Response) => {
     const { body, ip } = req;
 
     const { data: ipRateLimits, error: ipRateLimitError } = await supabaseAdmin.rpc('check_rate_limit', {
-        p_event_type: 'verify.resend',
+        p_event_type: 'verify.signup',
         p_window_size_ms: RATE_LIMIT_WINDOW,
         p_identifier: ip ?? 'unknown',
         p_threshold: 10
@@ -190,7 +190,7 @@ export const verifyEmail = async (req: Request, res: Response) => {
 
 
     const { data: emailRateLimits, error: emailRateLimitsError } = await supabaseAdmin.rpc('check_rate_limit', {
-        p_event_type: 'verify.resend',
+        p_event_type: 'verify.signup',
         p_window_size_ms: RATE_LIMIT_WINDOW,
         p_identifier: email,
         p_threshold: 10
