@@ -13,25 +13,23 @@ const VerifyEmail = () => {
     const [code, setCode] = useState<string>('');
     const [error, setError] = useState<string>('');
 
+
     const handleResendEmail = async () => {
         try {
-            const resendResult = await fetch('http://localhost:3000/auth/verify', {
+            const resendResult = await fetch('http://localhost:3000/auth/resend', {
                 method: 'PATCH',
-                body: JSON.stringify(email),
+                body: JSON.stringify({ email }),
                 headers: {
                     'Content-Type': 'application/json'
                 }
             });
 
-            console.log(resendResult)
 
             const resendMessage = await resendResult.json();
-            console.log(resendMessage)
             if (resendResult.status !== 200) {
                 setError(resendMessage.message)
             }
 
-            navigate('/login')
 
         } catch (err) {
             if (err instanceof SyntaxError) {
