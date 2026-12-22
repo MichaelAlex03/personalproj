@@ -6,7 +6,7 @@ import jsonwebtoken from 'jsonwebtoken';
 import { sendVerifyEmail } from "../../config/resend.js";
 import { randomInt } from "node:crypto";
 
-const RATE_LIMIT_WINDOW = 300000;
+const RATE_LIMIT_WINDOW = 300000; // 5min in ms
 
 export const loginController = async (req: Request, res: Response) => {
 
