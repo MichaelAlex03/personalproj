@@ -81,6 +81,7 @@ export const registerUser = async (req: Request, res: Response) => {
     return res.status(201).json({ "message": "Registration successful" });
 }
 
+// Resend email 
 
 export const resendEmail = async (req: Request, res: Response) => {
     const { body, ip } = req;
@@ -139,7 +140,6 @@ export const resendEmail = async (req: Request, res: Response) => {
     }
 
 
-
     const emailCode: number = randomInt(100000, 1000000);
     const { error: updateError } = await supabaseAdmin
         .from('users')
@@ -184,7 +184,6 @@ export const verifyEmail = async (req: Request, res: Response) => {
 
     const validatedData = verifyEmailForm.safeParse(body);
     if (!validatedData.success) {
-        console.log(validatedData.error)
         return res.status(400).json({ "message": "Invalid data" });
     }
     const { email, code } = validatedData.data;
