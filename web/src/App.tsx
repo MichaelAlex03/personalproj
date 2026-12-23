@@ -5,6 +5,7 @@ import { RequireAuth } from './components/RequireAuth'
 import Login from './pages/auth/Login'
 import Register from './pages/auth/Register'
 import VerifyEmail from './pages/auth/VerifyEmail'
+import ResetPassword from './pages/auth/ResetPassword'
 
 export const baseUrl = import.meta.env.VITE_API_URL
 
@@ -19,6 +20,7 @@ function App() {
             <Route path='login' element={<Login />} />
             <Route path='register' element={<Register />} />
             <Route path='verify' element={<VerifyEmail />} />
+            <Route path='reset' element={<ResetPassword />} />
             <Route element={<RequireAuth />}>
               <Route />
             </Route>

@@ -3,12 +3,14 @@ import { useForm, type SubmitHandler } from "react-hook-form"
 import { registerForm, type RegisterForm } from "../../schemas/register.schema";
 import { useState } from "react";
 import { baseUrl } from "../../App";
+import { useNavigate } from "react-router-dom";
 
 
 
 const Register = () => {
 
     const [error, setError] = useState<string>('');
+    const navigate = useNavigate();
 
     const {
         register,
@@ -38,9 +40,22 @@ const Register = () => {
             const registerMessage = await registerResult.json()
             if (registerResult.status !== 200) {
                 setError(registerMessage.message);
+                return;
             }
-        } catch (error) {
-            setError('Unexpected Error')
+
+            navigate(`/verify?email=${data.email}`)
+        } catch (err) {
+            if (err instanceof SyntaxError) {
+                // the response body wasn't valid JSON
+                setError('JSON parse failure')
+            } else if (err instanceof TypeError) {
+                // fetch itself failed (network/CORS)
+                setError('Request failed')
+            } else {
+                setError('Unexpected Error')
+            }
+
+
         }
     }
 

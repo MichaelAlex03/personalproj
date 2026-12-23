@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { redirect, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { verifyEmail } from '../../schemas/register.schema';
 
 
@@ -28,8 +28,8 @@ const VerifyEmail = () => {
             const resendMessage = await resendResult.json();
             if (resendResult.status !== 200) {
                 setError(resendMessage.message)
+                return;
             }
-
 
         } catch (err) {
             if (err instanceof SyntaxError) {
@@ -59,7 +59,10 @@ const VerifyEmail = () => {
             const verifyResultMessage = await verifyResult.json();
             if (verifyResult.status !== 200) {
                 setError(verifyResultMessage.message);
+                return;
             }
+
+            navigate('/login')
 
         } catch (err) {
             if (err instanceof SyntaxError) {
@@ -75,12 +78,12 @@ const VerifyEmail = () => {
         }
     }
 
-    // useEffect(() => {
-    //     const validEmail = verifyEmail.safeParse(email);
-    //     if (!validEmail.success) {
-    //         navigate('/login')
-    //     }
-    // }, [])
+    useEffect(() => {
+        const validEmail = verifyEmail.safeParse(email);
+        if (!validEmail.success) {
+            navigate('/login')
+        }
+    }, [email])
 
     return (
         <div className='flex flex-col items-center justify-center h-screen gap-6'>

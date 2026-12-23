@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { supabaseAdmin } from "../../config/dbConn.js";
-import { signInWithEmailForm, signInForm, verifySignInWithEmailForm } from "../../schemas/auth/login.schema.js";
+import { signInWithEmailForm, signInForm, verifySignInWithEmailForm, resetEmailSchema, resetPasswordForm } from "../../schemas/auth/login.schema.js";
 import bcrypt from 'bcrypt'
 import jsonwebtoken from 'jsonwebtoken';
 import { sendVerifyEmail } from "../../config/resend.js";
@@ -138,7 +138,7 @@ export const loginWithEmailController = async (req: Request, res: Response) => {
         .from('users')
         .update({
             sign_in_code: signInCode,
-            sign_in_code_expiration:  new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+            sign_in_code_expiration: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
         })
         .eq('user_email', email)
 
@@ -218,13 +218,13 @@ export const verifyEmailSignIn = async (req: Request, res: Response) => {
     }
 
     const { error: invalidateSignInCodeErr } = await supabaseAdmin
-        .from ('users')
+        .from('users')
         .update({
             sign_in_code: null
         })
 
-    if (invalidateSignInCodeErr){
-        return res.status(500).json({"message": "Database error! URGENTTT!!! Unable to set sign in code to null"})
+    if (invalidateSignInCodeErr) {
+        return res.status(500).json({ "message": "Database error! URGENTTT!!! Unable to set sign in code to null" })
     }
 
     // We can asssume token is not empty because in server.ts we import { env } which checks if the token is present
@@ -265,9 +265,9 @@ export const resetPassword = async (req: Request, res: Response) => {
         return res.status(409).json({ "message": `Too many attempts try again in ${remainingMinutes}` })
     }
 
-    const validatedData = signInWithEmailForm.safeParse(body);
+    const validatedData = resetEmailSchema.safeParse(body);
     if (!validatedData.success) {
-        return res.status(400).json({ "message": "Invalid data" });
+        return res.status(400).json({ "message": "Invalid email" });
     }
     const { email } = validatedData.data;
 
@@ -286,4 +286,119 @@ export const resetPassword = async (req: Request, res: Response) => {
     if (!emailRateLimits[0].allowed) {
         return res.status(409).json({ "message": `Too many attempts try again in ${emailRemainingMinutes}` })
     }
+
+
+    const { data: existingUser, error: existingUserError } = await supabaseAdmin
+        .from('users')
+        .select('id, authenticated')
+        .eq('user_email', email)
+        .single()
+
+    if (existingUserError) {
+        return res.status(500).json({ "message": "Database error: Please try again" });
+    }
+
+    if (!existingUser) {
+        return res.status(400).json({ "message": "Invalid email" });
+    }
+
+    if (!existingUser.authenticated) {
+        return res.status(400).json({ "message": "User not authenticated. Authenticate account first" });
+    }
+
+    const resetCode: number = randomInt(100000, 1000000);
+    const { error: setResetCodeErr } = await supabaseAdmin
+        .from('users')
+        .update({
+            reset_password_code: resetCode,
+            reset_code_expiration: new Date(Date.now() + 15 * 60 * 1000).toISOString()
+        })
+        .eq('user_email', email)
+
+    if (setResetCodeErr) {
+        return res.status(500).json({ "message": "Database error: Please try again" });
+    }
+
+    try {
+        await sendVerifyEmail(email, resetCode);
+    } catch (error) {
+        return res.status(500).json({ "message": "Email unable to be sent. Click resend email in code entry screen" });
+    }
+
+    return res.status(200).json({ "message": "Reset email sent" })
+}
+
+export const verifyReset = async (req: Request, res: Response) => {
+    const { body, ip } = req;
+
+    const { data: ipRateLimits, error: ipRateLimitError } = await supabaseAdmin.rpc('check_rate_limit', {
+        p_event_type: 'verify.resend',
+        p_window_size_ms: RATE_LIMIT_WINDOW,
+        p_identifier: ip ?? 'unknown',
+        p_threshold: 10
+    })
+
+    if (!ipRateLimits || ipRateLimitError || !ipRateLimits[0]) {
+        return res.status(500).json({ "message": "Unable to fetch rate limits" })
+    }
+
+    const remainingMinutes = Math.ceil((new Date(ipRateLimits[0].windowend).getTime() - Date.now()) / (1000 * 60))
+    if (!ipRateLimits[0].allowed) {
+        return res.status(409).json({ "message": `Too many attempts try again in ${remainingMinutes}` })
+    }
+
+    const validatedData = resetPasswordForm.safeParse(body);
+    if (!validatedData.success) {
+        return res.status(400).json({ "message": "Invalid email" });
+    }
+    const { email, code, password } = validatedData.data;
+
+    const { data: emailRateLimits, error: emailRateLimitsError } = await supabaseAdmin.rpc('check_rate_limit', {
+        p_event_type: 'verify.resend',
+        p_window_size_ms: RATE_LIMIT_WINDOW,
+        p_identifier: email,
+        p_threshold: 10
+    })
+
+    if (!emailRateLimits || emailRateLimitsError || !emailRateLimits[0]) {
+        return res.status(500).json({ "message": "Unable to fetch rate limits" })
+    }
+
+    const emailRemainingMinutes = Math.ceil((new Date(emailRateLimits[0].windowend).getTime() - Date.now()) / (1000 * 60))
+    if (!emailRateLimits[0].allowed) {
+        return res.status(409).json({ "message": `Too many attempts try again in ${emailRemainingMinutes}` })
+    }
+
+    const { data: existingUser, error: existingUserError } = await supabaseAdmin
+        .from('users')
+        .select('id, reset_password_code, reset_code_expiration')
+        .eq('user_email', email)
+        .single()
+
+    if (existingUserError) {
+        return res.status(500).json({ "message": "Database error: Please try again" });
+    }
+
+    if (!existingUser) {
+        return res.status(400).json({ "message": "Invalid email" });
+    }
+
+    if (existingUser.reset_password_code !== code) {
+        return res.status(401).json({ "message": "Code incorrect" });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10)
+    const { error: updateUserPasswordErr } = await supabaseAdmin
+        .from('users')
+        .update({
+            user_password: hashedPassword,
+            reset_password_code: null
+        })
+        .eq('user_email', email)
+
+    if (updateUserPasswordErr) {
+        return res.status(500).json({ "message": "Database error: Please try again" });
+    }
+
+    return res.status(200).json({ "message": "Password updated successfully" })
 }
