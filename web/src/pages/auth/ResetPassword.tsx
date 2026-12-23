@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { resetEmailSchema, resetPasswordForm } from "../../schemas/login.schema";
+import { handleAuthTryCatchErrors } from "../../lib/error";
 
 interface InputSchema {
     email: string;
@@ -15,7 +16,7 @@ const ResetPassword = () => {
     const email = searchParams.get('email')!;
     const navigate = useNavigate();
 
-    const [error, setError] = useState<string>('');
+    const [error, setError] = useState<string | null>(null);
     const [code, setCode] = useState<string>('');
     const [password, setPassword] = useState<string>('');
     const [confirmPassword, setConfirmPassword] = useState<string>('');
@@ -51,16 +52,7 @@ const ResetPassword = () => {
             navigate('/login');
 
         } catch (err) {
-            if (err instanceof SyntaxError) {
-                // the response body wasn't valid JSON
-                setError('JSON parse failure')
-            } else if (err instanceof TypeError) {
-                // fetch itself failed (network/CORS)
-                setError('Request failed')
-            } else {
-                setError('Unexpected Error')
-            }
-
+            handleAuthTryCatchErrors({ err, setError });    
         }
     }
 
@@ -90,16 +82,7 @@ const ResetPassword = () => {
 
 
         } catch (err) {
-            if (err instanceof SyntaxError) {
-                // the response body wasn't valid JSON
-                setError('JSON parse failure')
-            } else if (err instanceof TypeError) {
-                // fetch itself failed (network/CORS)
-                setError('Request failed')
-            } else {
-                setError('Unexpected Error')
-            }
-
+            handleAuthTryCatchErrors({ err, setError });
         }
     }
 

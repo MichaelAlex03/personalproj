@@ -4,12 +4,13 @@ import { registerForm, type RegisterForm } from "../../schemas/register.schema";
 import { useState } from "react";
 import { baseUrl } from "../../App";
 import { useNavigate } from "react-router-dom";
+import { handleAuthTryCatchErrors } from "../../lib/error";
 
 
 
 const Register = () => {
 
-    const [error, setError] = useState<string>('');
+    const [error, setError] = useState<string | null>(null);
     const navigate = useNavigate();
 
     const {
@@ -45,17 +46,7 @@ const Register = () => {
 
             navigate(`/verify?email=${data.email}`)
         } catch (err) {
-            if (err instanceof SyntaxError) {
-                // the response body wasn't valid JSON
-                setError('JSON parse failure')
-            } else if (err instanceof TypeError) {
-                // fetch itself failed (network/CORS)
-                setError('Request failed')
-            } else {
-                setError('Unexpected Error')
-            }
-
-
+            handleAuthTryCatchErrors({ err, setError });
         }
     }
 

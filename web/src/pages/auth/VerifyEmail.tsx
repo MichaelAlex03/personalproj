@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { verifyEmail } from '../../schemas/register.schema';
+import { handleAuthTryCatchErrors } from '../../lib/error';
 
 
 
@@ -8,10 +9,10 @@ const VerifyEmail = () => {
 
     const [searchParams, setSearchParams] = useSearchParams();
     const email = searchParams.get('email');
-    const navigate = useNavigate()
+    const navigate = useNavigate();
 
     const [code, setCode] = useState<string>('');
-    const [error, setError] = useState<string>('');
+    const [error, setError] = useState<string | null>(null);
 
 
     const handleResendEmail = async () => {
@@ -65,16 +66,7 @@ const VerifyEmail = () => {
             navigate('/login')
 
         } catch (err) {
-            if (err instanceof SyntaxError) {
-                // the response body wasn't valid JSON
-                setError('JSON parse failure')
-            } else if (err instanceof TypeError) {
-                // fetch itself failed (network/CORS)
-                setError('Request failed')
-            } else {
-                setError('Unexpected Error')
-            }
-
+            handleAuthTryCatchErrors({ err, setError });
         }
     }
 

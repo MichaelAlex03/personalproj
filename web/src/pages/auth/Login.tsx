@@ -4,6 +4,7 @@ import { type LoginForm, loginForm, resetEmailSchema } from "../../schemas/login
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
+import { handleAuthTryCatchErrors } from "../../lib/error";
 
 const Login = () => {
 
@@ -54,16 +55,7 @@ const Login = () => {
       navigate(`/reset?email=${resetEmail}`)
 
     } catch (err) {
-      if (err instanceof SyntaxError) {
-        // the response body wasn't valid JSON
-        setError('JSON parse failure')
-      } else if (err instanceof TypeError) {
-        // fetch itself failed (network/CORS)
-        setError('Request failed')
-      } else {
-        setError('Unexpected Error')
-      }
-
+      handleAuthTryCatchErrors({ err, setError });
     }
   }
 
@@ -80,7 +72,7 @@ const Login = () => {
       })
 
       const loginMessage = await loginResult.json();
-      if (loginResult.status !== 200){
+      if (loginResult.status !== 200) {
         setError(loginMessage.message);
         return;
       }
@@ -89,15 +81,7 @@ const Login = () => {
       navigate('/home')
 
     } catch (err) {
-      if (err instanceof SyntaxError) {
-        // the response body wasn't valid JSON
-        setError('JSON parse failure')
-      } else if (err instanceof TypeError) {
-        // fetch itself failed (network/CORS)
-        setError('Request failed')
-      } else {
-        setError('Unexpected Error')
-      }
+      handleAuthTryCatchErrors({ err, setError });
     }
   }
 
