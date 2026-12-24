@@ -5,6 +5,8 @@ import bcrypt from 'bcrypt'
 import jsonwebtoken from 'jsonwebtoken';
 import { sendVerifyEmail } from "../../config/resend.js";
 import { randomInt } from "node:crypto";
+import { isRequestAllowed } from "../../lib/rateLimits.js";
+import type { RateLimitConfig } from "../../schemas/rateLimits.schema.js";
 
 const RATE_LIMIT_WINDOW = 300000; // 5min in ms
 
@@ -12,42 +14,34 @@ export const loginController = async (req: Request, res: Response) => {
 
     const { body, ip } = req;
 
-    const { data: ipRateLimits, error: ipRateLimitError } = await supabaseAdmin.rpc('check_rate_limit', {
-        p_event_type: 'verify.resend',
-        p_window_size_ms: RATE_LIMIT_WINDOW,
-        p_identifier: ip ?? 'unknown',
-        p_threshold: 10
-    });
-
-    if (!ipRateLimits || ipRateLimitError || !ipRateLimits[0]) {
-        return res.status(500).json({ "message": "Unable to fetch rate limits" })
-    }
-
-    const remainingMinutes = Math.ceil((new Date(ipRateLimits[0].windowend).getTime() - Date.now()) / (1000 * 60))
-    if (!ipRateLimits[0].allowed) {
-        return res.status(409).json({ "message": `Too many attempts try again in ${remainingMinutes}` })
-    }
-
     const validatedData = signInForm.safeParse(body);
     if (!validatedData.success) {
         return res.status(400).json({ "message": "Invalid data" });
     }
     const { email, password } = validatedData.data;
 
-    const { data: emailRateLimits, error: emailRateLimitsError } = await supabaseAdmin.rpc('check_rate_limit', {
-        p_event_type: 'verify.resend',
-        p_window_size_ms: RATE_LIMIT_WINDOW,
-        p_identifier: email,
-        p_threshold: 10
-    })
+    const ipConfig: RateLimitConfig = {
+        event: 'verify.login',
+        identifier: ip ?? 'unknown',
+        window_size: RATE_LIMIT_WINDOW,
+        threshold: 10
 
-    if (!emailRateLimits || emailRateLimitsError || !emailRateLimits[0]) {
-        return res.status(500).json({ "message": "Unable to fetch rate limits" })
+    }
+    const ipRateLimit = await isRequestAllowed(ipConfig)
+    if (!ipRateLimit.allowed) {
+        return res.status(409).json({ "message": `Too many attempts try again in ${ipRateLimit.remainingMinutes}` })
     }
 
-    const emailRemainingMinutes = Math.ceil((new Date(emailRateLimits[0].windowend).getTime() - Date.now()) / (1000 * 60))
-    if (!emailRateLimits[0].allowed) {
-        return res.status(409).json({ "message": `Too many attempts try again in ${emailRemainingMinutes}` })
+    const emailConfig: RateLimitConfig = {
+        event: 'verify.login',
+        identifier: ip ?? 'unknown',
+        window_size: RATE_LIMIT_WINDOW,
+        threshold: 10
+
+    }
+    const emailRateLimit = await isRequestAllowed(emailConfig)
+    if (!emailRateLimit.allowed) {
+        return res.status(409).json({ "message": `Too many attempts try again in ${emailRateLimit.remainingMinutes}` })
     }
 
     const { data: userPass, error: userLookupError } = await supabaseAdmin
@@ -95,42 +89,34 @@ export const loginWithEmailController = async (req: Request, res: Response) => {
 
     const { body, ip } = req;
 
-    const { data: ipRateLimits, error: ipRateLimitError } = await supabaseAdmin.rpc('check_rate_limit', {
-        p_event_type: 'verify.resend',
-        p_window_size_ms: RATE_LIMIT_WINDOW,
-        p_identifier: ip ?? 'unknown',
-        p_threshold: 10
-    })
-
-    if (!ipRateLimits || ipRateLimitError || !ipRateLimits[0]) {
-        return res.status(500).json({ "message": "Unable to fetch rate limits" })
-    }
-
-    const remainingMinutes = Math.ceil((new Date(ipRateLimits[0].windowend).getTime() - Date.now()) / (1000 * 60))
-    if (!ipRateLimits[0].allowed) {
-        return res.status(409).json({ "message": `Too many attempts try again in ${remainingMinutes}` })
-    }
-
     const validatedData = signInWithEmailForm.safeParse(body);
     if (!validatedData.success) {
         return res.status(400).json({ "message": "Invalid data" });
     }
     const { email } = validatedData.data;
 
-    const { data: emailRateLimits, error: emailRateLimitsError } = await supabaseAdmin.rpc('check_rate_limit', {
-        p_event_type: 'verify.resend',
-        p_window_size_ms: RATE_LIMIT_WINDOW,
-        p_identifier: email,
-        p_threshold: 10
-    })
+    const ipConfig: RateLimitConfig = {
+        event: 'verify.login',
+        identifier: ip ?? 'unknown',
+        window_size: RATE_LIMIT_WINDOW,
+        threshold: 10
 
-    if (!emailRateLimits || emailRateLimitsError || !emailRateLimits[0]) {
-        return res.status(500).json({ "message": "Unable to fetch rate limits" })
+    }
+    const ipRateLimit = await isRequestAllowed(ipConfig)
+    if (!ipRateLimit.allowed) {
+        return res.status(409).json({ "message": `Too many attempts try again in ${ipRateLimit.remainingMinutes}` })
     }
 
-    const emailRemainingMinutes = Math.ceil((new Date(emailRateLimits[0].windowend).getTime() - Date.now()) / (1000 * 60))
-    if (!emailRateLimits[0].allowed) {
-        return res.status(409).json({ "message": `Too many attempts try again in ${emailRemainingMinutes}` })
+    const emailConfig: RateLimitConfig = {
+        event: 'verify.login',
+        identifier: ip ?? 'unknown',
+        window_size: RATE_LIMIT_WINDOW,
+        threshold: 10
+
+    }
+    const emailRateLimit = await isRequestAllowed(emailConfig)
+    if (!emailRateLimit.allowed) {
+        return res.status(409).json({ "message": `Too many attempts try again in ${emailRateLimit.remainingMinutes}` })
     }
 
     const signInCode: number = randomInt(100000, 1000000);
@@ -161,42 +147,34 @@ export const verifyEmailSignIn = async (req: Request, res: Response) => {
 
     const { body, ip } = req;
 
-    const { data: ipRateLimits, error: ipRateLimitError } = await supabaseAdmin.rpc('check_rate_limit', {
-        p_event_type: 'verify.resend',
-        p_window_size_ms: RATE_LIMIT_WINDOW,
-        p_identifier: ip ?? 'unknown',
-        p_threshold: 10
-    })
-
-    if (!ipRateLimits || ipRateLimitError || !ipRateLimits[0]) {
-        return res.status(500).json({ "message": "Unable to fetch rate limits" })
-    }
-
-    const remainingMinutes = Math.ceil((new Date(ipRateLimits[0].windowend).getTime() - Date.now()) / (1000 * 60))
-    if (!ipRateLimits[0].allowed) {
-        return res.status(409).json({ "message": `Too many attempts try again in ${remainingMinutes}` })
-    }
-
     const validatedData = verifySignInWithEmailForm.safeParse(body);
     if (!validatedData.success) {
         return res.status(400).json({ "message": "Invalid data" });
     }
     const { email, code } = validatedData.data;
 
-    const { data: emailRateLimits, error: emailRateLimitsError } = await supabaseAdmin.rpc('check_rate_limit', {
-        p_event_type: 'verify.resend',
-        p_window_size_ms: RATE_LIMIT_WINDOW,
-        p_identifier: email,
-        p_threshold: 10
-    })
+    const ipConfig: RateLimitConfig = {
+        event: 'verify.login',
+        identifier: ip ?? 'unknown',
+        window_size: RATE_LIMIT_WINDOW,
+        threshold: 10
 
-    if (!emailRateLimits || emailRateLimitsError || !emailRateLimits[0]) {
-        return res.status(500).json({ "message": "Unable to fetch rate limits" })
+    }
+    const ipRateLimit = await isRequestAllowed(ipConfig)
+    if (!ipRateLimit.allowed) {
+        return res.status(409).json({ "message": `Too many attempts try again in ${ipRateLimit.remainingMinutes}` })
     }
 
-    const emailRemainingMinutes = Math.ceil((new Date(emailRateLimits[0].windowend).getTime() - Date.now()) / (1000 * 60))
-    if (!emailRateLimits[0].allowed) {
-        return res.status(409).json({ "message": `Too many attempts try again in ${emailRemainingMinutes}` })
+    const emailConfig: RateLimitConfig = {
+        event: 'verify.login',
+        identifier: ip ?? 'unknown',
+        window_size: RATE_LIMIT_WINDOW,
+        threshold: 10
+
+    }
+    const emailRateLimit = await isRequestAllowed(emailConfig)
+    if (!emailRateLimit.allowed) {
+        return res.status(409).json({ "message": `Too many attempts try again in ${emailRateLimit.remainingMinutes}` })
     }
 
     const { data: user, error: userSignInCodeError } = await supabaseAdmin
@@ -249,42 +227,34 @@ export const verifyEmailSignIn = async (req: Request, res: Response) => {
 export const resetPassword = async (req: Request, res: Response) => {
     const { body, ip } = req;
 
-    const { data: ipRateLimits, error: ipRateLimitError } = await supabaseAdmin.rpc('check_rate_limit', {
-        p_event_type: 'verify.resend',
-        p_window_size_ms: RATE_LIMIT_WINDOW,
-        p_identifier: ip ?? 'unknown',
-        p_threshold: 10
-    })
-
-    if (!ipRateLimits || ipRateLimitError || !ipRateLimits[0]) {
-        return res.status(500).json({ "message": "Unable to fetch rate limits" })
-    }
-
-    const remainingMinutes = Math.ceil((new Date(ipRateLimits[0].windowend).getTime() - Date.now()) / (1000 * 60))
-    if (!ipRateLimits[0].allowed) {
-        return res.status(409).json({ "message": `Too many attempts try again in ${remainingMinutes}` })
-    }
-
     const validatedData = resetEmailSchema.safeParse(body);
     if (!validatedData.success) {
         return res.status(400).json({ "message": "Invalid email" });
     }
     const { email } = validatedData.data;
 
-    const { data: emailRateLimits, error: emailRateLimitsError } = await supabaseAdmin.rpc('check_rate_limit', {
-        p_event_type: 'verify.resend',
-        p_window_size_ms: RATE_LIMIT_WINDOW,
-        p_identifier: email,
-        p_threshold: 10
-    })
+    const ipConfig: RateLimitConfig = {
+        event: 'verify.login',
+        identifier: ip ?? 'unknown',
+        window_size: RATE_LIMIT_WINDOW,
+        threshold: 10
 
-    if (!emailRateLimits || emailRateLimitsError || !emailRateLimits[0]) {
-        return res.status(500).json({ "message": "Unable to fetch rate limits" })
+    }
+    const ipRateLimit = await isRequestAllowed(ipConfig)
+    if (!ipRateLimit.allowed) {
+        return res.status(409).json({ "message": `Too many attempts try again in ${ipRateLimit.remainingMinutes}` })
     }
 
-    const emailRemainingMinutes = Math.ceil((new Date(emailRateLimits[0].windowend).getTime() - Date.now()) / (1000 * 60))
-    if (!emailRateLimits[0].allowed) {
-        return res.status(409).json({ "message": `Too many attempts try again in ${emailRemainingMinutes}` })
+    const emailConfig: RateLimitConfig = {
+        event: 'verify.login',
+        identifier: ip ?? 'unknown',
+        window_size: RATE_LIMIT_WINDOW,
+        threshold: 10
+
+    }
+    const emailRateLimit = await isRequestAllowed(emailConfig)
+    if (!emailRateLimit.allowed) {
+        return res.status(409).json({ "message": `Too many attempts try again in ${emailRateLimit.remainingMinutes}` })
     }
 
 
@@ -331,42 +301,33 @@ export const resetPassword = async (req: Request, res: Response) => {
 export const verifyReset = async (req: Request, res: Response) => {
     const { body, ip } = req;
 
-    const { data: ipRateLimits, error: ipRateLimitError } = await supabaseAdmin.rpc('check_rate_limit', {
-        p_event_type: 'verify.resend',
-        p_window_size_ms: RATE_LIMIT_WINDOW,
-        p_identifier: ip ?? 'unknown',
-        p_threshold: 10
-    })
-
-    if (!ipRateLimits || ipRateLimitError || !ipRateLimits[0]) {
-        return res.status(500).json({ "message": "Unable to fetch rate limits" })
-    }
-
-    const remainingMinutes = Math.ceil((new Date(ipRateLimits[0].windowend).getTime() - Date.now()) / (1000 * 60))
-    if (!ipRateLimits[0].allowed) {
-        return res.status(409).json({ "message": `Too many attempts try again in ${remainingMinutes}` })
-    }
-
     const validatedData = resetPasswordForm.safeParse(body);
     if (!validatedData.success) {
         return res.status(400).json({ "message": "Invalid email" });
     }
     const { email, code, password } = validatedData.data;
+    const ipConfig: RateLimitConfig = {
+        event: 'verify.login',
+        identifier: ip ?? 'unknown',
+        window_size: RATE_LIMIT_WINDOW,
+        threshold: 10
 
-    const { data: emailRateLimits, error: emailRateLimitsError } = await supabaseAdmin.rpc('check_rate_limit', {
-        p_event_type: 'verify.resend',
-        p_window_size_ms: RATE_LIMIT_WINDOW,
-        p_identifier: email,
-        p_threshold: 10
-    })
-
-    if (!emailRateLimits || emailRateLimitsError || !emailRateLimits[0]) {
-        return res.status(500).json({ "message": "Unable to fetch rate limits" })
+    }
+    const ipRateLimit = await isRequestAllowed(ipConfig)
+    if (!ipRateLimit.allowed) {
+        return res.status(409).json({ "message": `Too many attempts try again in ${ipRateLimit.remainingMinutes}` })
     }
 
-    const emailRemainingMinutes = Math.ceil((new Date(emailRateLimits[0].windowend).getTime() - Date.now()) / (1000 * 60))
-    if (!emailRateLimits[0].allowed) {
-        return res.status(409).json({ "message": `Too many attempts try again in ${emailRemainingMinutes}` })
+    const emailConfig: RateLimitConfig = {
+        event: 'verify.login',
+        identifier: ip ?? 'unknown',
+        window_size: RATE_LIMIT_WINDOW,
+        threshold: 10
+
+    }
+    const emailRateLimit = await isRequestAllowed(emailConfig)
+    if (!emailRateLimit.allowed) {
+        return res.status(409).json({ "message": `Too many attempts try again in ${emailRateLimit.remainingMinutes}` })
     }
 
     const { data: existingUser, error: existingUserError } = await supabaseAdmin
